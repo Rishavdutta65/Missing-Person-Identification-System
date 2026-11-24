@@ -1,0 +1,1 @@
+# AI service dependencies (will be configured in the AI integration phase)
