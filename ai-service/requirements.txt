@@ -1,1 +1,11 @@
-# AI service dependencies (will be configured in the AI integration phase)
+# AI Service Dependencies
+# Recommended for Google Colab (with GPU/CPU) or production deployment
+
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.0.0
+python-multipart>=0.0.9
+numpy>=1.26.0,<2.0.0
+opencv-python-headless>=4.9.0
+insightface>=0.7.3
+onnxruntime>=1.17.0

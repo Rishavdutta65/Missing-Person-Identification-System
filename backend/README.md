@@ -9,7 +9,7 @@ backend/
 ├── .venv/               # Isolated Python virtual environment
 ├── app/
 │   ├── __init__.py
-│   ├── main.py          # FastAPI application entry point
+│   ├── main.py          # FastAPI application entry point & AI proxy endpoints
 │   ├── api/             # API routes and endpoints (for future phases)
 │   ├── core/            # Configuration and security settings (for future phases)
 │   ├── models/          # Database models (for future phases)
@@ -25,6 +25,20 @@ backend/
 
 ### Prerequisites
 - Python 3.12 installed on your system.
+
+---
+
+### Configuration (`AI_SERVICE_URL`)
+
+The backend connects to the independent AI service via HTTP. Configure the AI service URL using the `AI_SERVICE_URL` environment variable:
+
+- **Local AI Service (default)**: `http://127.0.0.1:8001`
+- **Remote / Colab Tunnel (e.g. ngrok / cloudflared / custom host)**: Set `AI_SERVICE_URL` to your remote endpoint without hardcoding it in the codebase.
+
+You can set it inline when starting the server or via your environment:
+```bash
+export AI_SERVICE_URL="http://127.0.0.1:8001"
+```
 
 ---
 
@@ -65,6 +79,10 @@ backend/
    ```bash
    uvicorn app.main:app --reload --port 8000
    ```
+   Or with a custom AI service URL:
+   ```bash
+   AI_SERVICE_URL="http://127.0.0.1:8001" uvicorn app.main:app --reload --port 8000
+   ```
 
 ---
 
@@ -97,15 +115,23 @@ backend/
    ```
 
 5. **Start the development server**:
-   ```cmd
-   uvicorn app.main:app --reload --port 8000
-   ```
+   - In **PowerShell**:
+     ```powershell
+     $env:AI_SERVICE_URL="http://127.0.0.1:8001"; uvicorn app.main:app --reload --port 8000
+     ```
+   - In **Command Prompt (cmd.exe)**:
+     ```cmd
+     set AI_SERVICE_URL=http://127.0.0.1:8001
+     uvicorn app.main:app --reload --port 8000
+     ```
 
 ---
 
-## Available Endpoints (Foundation Phase)
+## Available Endpoints
 
 - `GET /` — Health and welcome message confirming backend is running.
 - `GET /health` — Service health status (`{"status": "ok", "service": "backend"}`).
+- `POST /api/ai/embed` — Proxies multipart image upload (`field: file`) to AI Service `/embed`. Returns 512-D float embedding vector.
+- `POST /api/ai/rank` — Proxies JSON payload (`query_embedding`, `candidates`, `top_k`) to AI Service `/rank`. Returns ranked candidates and similarity scores.
 - Interactive API Docs (Swagger UI): `http://localhost:8000/docs`
 - Alternative API Docs (ReDoc): `http://localhost:8000/redoc`
