@@ -1,8 +1,15 @@
 import React from 'react';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 
 export const HumanOversightBanner: React.FC = () => {
+  const { ref, isVisible } = useScrollReveal<HTMLElement>();
+
   return (
-    <section id="human-verification" className="section oversight-section">
+    <section
+      id="human-verification"
+      ref={ref}
+      className={`section oversight-section reveal ${isVisible ? 'is-visible' : ''}`}
+    >
       <div className="oversight-card">
         <div className="oversight-icon-wrapper">
           <div className="oversight-icon">
@@ -14,29 +21,35 @@ export const HumanOversightBanner: React.FC = () => {
         </div>
 
         <div className="oversight-content">
-          <div className="oversight-badge">Critical System Policy</div>
-          <h2 className="oversight-title">AI Results are Potential Matches, Never Final Truth</h2>
+          <div className="oversight-badge">Core Ethical &amp; Operational Policy</div>
+          <h2 className="oversight-title">AI Scores Are Ranking Signals, Never Proof of Identity</h2>
           <p className="oversight-text">
-            Automated facial recognition is probabilistic. Age progression, camera angle, lighting, compression artifacts, and medical factors mean computer vision models produce <strong>candidate hypotheses</strong>, not definite conclusions.
+            Lighting, camera angle, aging, and resolution differences mean facial recognition
+            scores are never identity probabilities. TraceSight surfaces candidate matches—or
+            clearly reports <strong>No Match Found</strong>—exclusively to support human
+            investigators.
           </p>
 
           <div className="oversight-points">
             <div className="oversight-point">
               <div className="point-icon">&bull;</div>
               <div>
-                <strong>Mandatory Secondary Verification:</strong> Every match scored above threshold triggers an alert to a human officer who manually reviews side-by-side photographic evidence, clothing, and scars.
+                <strong>Side-by-Side Officer Review:</strong> Investigators compare query and
+                reference photographs visually and record decision notes before taking action.
               </div>
             </div>
             <div className="oversight-point">
               <div className="point-icon">&bull;</div>
               <div>
-                <strong>Ethical Safeguards &amp; Privacy:</strong> Raw biometric templates and images are stored exclusively in isolated private storage. No public scanning or unmonitored mass surveillance.
+                <strong>Admin-Approved Access Only:</strong> New personnel must submit identity
+                proof and be approved by a System Administrator before accessing any case data.
               </div>
             </div>
             <div className="oversight-point">
               <div className="point-icon">&bull;</div>
               <div>
-                <strong>Auditable Accountability:</strong> Every review, verification, false-positive dismissal, or field dispatch is recorded with an immutable timestamp and investigator ID in the system audit trail.
+                <strong>Protected Archive &amp; Public Privacy:</strong> Deleted cases move to an
+                isolated Admin Vault, while public case tracking shows status milestones only.
               </div>
             </div>
           </div>

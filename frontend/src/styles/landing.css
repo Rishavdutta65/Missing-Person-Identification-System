@@ -1,0 +1,427 @@
+/* ==========================================================================
+   TraceSight Landing Page, Live HUD & Scroll Animations
+   ========================================================================== */
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes scanBeam {
+  0% {
+    top: 12%;
+    opacity: 0.25;
+  }
+  50% {
+    top: 84%;
+    opacity: 0.95;
+  }
+  100% {
+    top: 12%;
+    opacity: 0.25;
+  }
+}
+
+@keyframes pulseRing {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@keyframes flowPulse {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+/* Scroll Reveal Base */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-delay-1 {
+  transition-delay: 0.08s;
+}
+.reveal-delay-2 {
+  transition-delay: 0.16s;
+}
+.reveal-delay-3 {
+  transition-delay: 0.24s;
+}
+.reveal-delay-4 {
+  transition-delay: 0.32s;
+}
+
+/* Brand Logo */
+.ts-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.ts-logo-mark {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: radial-gradient(circle at top left, rgba(34, 211, 238, 0.2), rgba(99, 102, 241, 0.18));
+  border: 1px solid rgba(34, 211, 238, 0.38);
+  box-shadow: 0 0 20px rgba(34, 211, 238, 0.2);
+  flex-shrink: 0;
+}
+
+.ts-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.ts-brand-name {
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.ts-brand-sub {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #22d3ee;
+  font-weight: 700;
+}
+
+/* Modern 2-Column Hero */
+.ts-hero {
+  padding: 4.5rem 1.5rem 3.5rem;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.ts-hero-grid {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  gap: 3rem;
+  align-items: center;
+}
+
+@media (max-width: 960px) {
+  .ts-hero-grid {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+}
+
+.ts-hero-left {
+  text-align: left;
+}
+
+.ts-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 1rem;
+  border-radius: var(--radius-full);
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(34, 211, 238, 0.3);
+  color: #67e8f9;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 1.35rem;
+}
+
+.ts-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 10px #10b981;
+  animation: pulseRing 2s ease-in-out infinite;
+}
+
+.ts-hero-title {
+  font-size: clamp(2.35rem, 4.6vw, 3.65rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  margin-bottom: 1.25rem;
+}
+
+.ts-hero-desc {
+  font-size: 1.06rem;
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin-bottom: 2rem;
+  max-width: 580px;
+}
+
+.ts-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.9rem;
+  margin-bottom: 1.75rem;
+}
+
+@media (max-width: 560px) {
+  .ts-hero-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ts-metric-box {
+  background: rgba(12, 19, 36, 0.75);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  backdrop-filter: blur(10px);
+}
+
+.ts-metric-val {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.ts-metric-lbl {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.ts-scroll-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #67e8f9;
+  transition: transform 0.2s ease;
+}
+
+.ts-scroll-cue:hover {
+  transform: translateY(2px);
+}
+
+/* Live Biometric Scanner HUD Graphic */
+.ts-hud-card {
+  position: relative;
+  background: linear-gradient(160deg, rgba(16, 25, 48, 0.94), rgba(8, 13, 27, 0.96));
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  border-radius: 20px;
+  padding: 1.5rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 40px rgba(34, 211, 238, 0.12);
+  animation: floatSlow 6s ease-in-out infinite;
+  overflow: hidden;
+}
+
+.ts-hud-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+}
+
+.ts-hud-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #10b981;
+  font-weight: 700;
+}
+
+.ts-scanner-viewport {
+  position: relative;
+  height: 215px;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.14), rgba(5, 8, 17, 0.9) 70%);
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  margin-bottom: 1.15rem;
+}
+
+.ts-scan-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #22d3ee, #a78bfa, #22d3ee, transparent);
+  box-shadow: 0 0 16px #22d3ee;
+  animation: scanBeam 3.2s ease-in-out infinite;
+}
+
+.ts-hud-telemetry {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  color: #67e8f9;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.ts-hud-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ts-hud-bar-row {
+  background: rgba(10, 16, 32, 0.85);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 0.65rem 0.85rem;
+}
+
+.ts-hud-bar-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  margin-bottom: 0.35rem;
+  color: #e2e8f0;
+}
+
+.ts-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.15);
+  overflow: hidden;
+}
+
+.ts-progress-fill-high {
+  height: 100%;
+  width: 82%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #22d3ee, #6366f1);
+}
+
+.ts-progress-fill-low {
+  height: 100%;
+  width: 24%;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.ts-hud-footer-note {
+  margin-top: 0.9rem;
+  font-size: 0.74rem;
+  color: #fbbf24;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Connected Visual Architecture / Pipeline Diagram */
+.ts-pipeline-diagram {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: rgba(12, 19, 36, 0.75);
+  border: 1px solid rgba(34, 211, 238, 0.2);
+  border-radius: var(--radius-lg);
+  padding: 1.35rem 1.5rem;
+  margin-bottom: 2.25rem;
+  overflow-x: auto;
+}
+
+.ts-pipe-node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  min-width: 120px;
+  gap: 0.45rem;
+}
+
+.ts-pipe-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.12);
+  border: 1px solid rgba(34, 211, 238, 0.3);
+  color: #67e8f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ts-pipe-node-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.ts-pipe-node-sub {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.ts-pipe-connector {
+  flex: 1;
+  min-width: 32px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.2), #22d3ee, rgba(99, 102, 241, 0.8), rgba(34, 211, 238, 0.2));
+  background-size: 200% 100%;
+  animation: flowPulse 2.4s linear infinite;
+}
+
+/* Clean Minimal Footer (no duplicate buttons) */
+.ts-footer {
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(5, 8, 17, 0.92);
+  padding: 2.5rem 1.5rem;
+  margin-top: 3rem;
+}
+
+.ts-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.ts-footer-note {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  max-width: 560px;
+}
+
+.ts-footer-copy {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}

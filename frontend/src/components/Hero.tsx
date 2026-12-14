@@ -1,107 +1,124 @@
 import React from 'react';
-import type { ModalType } from '../types';
 
-interface HeroProps {
-  onOpenModal: (type: ModalType) => void;
-}
-
-export const Hero: React.FC<HeroProps> = ({ onOpenModal }) => {
+export const Hero: React.FC = () => {
   return (
-    <section className="hero-section">
-      <div className="hero-container">
-        <div className="hero-pill">
-          <span className="pill-dot"></span>
-          <span>AI-Assisted Biometrics &bull; Strict Human-in-the-Loop Protocol</span>
+    <section className="ts-hero">
+      <div className="ts-hero-grid">
+        <div className="ts-hero-left">
+          <div className="ts-status-pill">
+            <span className="ts-pulse-dot" />
+            <span>InsightFace 512-D Vectors &bull; Mandatory Human Verification</span>
+          </div>
+
+          <h1 className="ts-hero-title">
+            Locate the Missing. <span className="gradient-text">Empower Investigators.</span>
+          </h1>
+
+          <p className="ts-hero-desc">
+            TraceSight is an AI-assisted missing-person identification platform built for
+            authorized investigators. Reference photographs are converted into 512-dimensional
+            facial embeddings to rank potential candidates fast—while keeping human officers in
+            100% control of every verification decision.
+          </p>
+
+          <div className="ts-hero-metrics">
+            <div className="ts-metric-box">
+              <span className="ts-metric-val">512-D</span>
+              <span className="ts-metric-lbl">Facial Embedding Vector</span>
+            </div>
+            <div className="ts-metric-box">
+              <span className="ts-metric-val">100%</span>
+              <span className="ts-metric-lbl">Human-Reviewed Matches</span>
+            </div>
+            <div className="ts-metric-box">
+              <span className="ts-metric-val">Private</span>
+              <span className="ts-metric-lbl">Encrypted Photo Vault</span>
+            </div>
+          </div>
+
+          <a href="#workflow" className="ts-scroll-cue">
+            <span>Explore How the Pipeline Works</span>
+            <span aria-hidden="true">&darr;</span>
+          </a>
         </div>
 
-        <h1 className="hero-title">
-          Missing Person <span className="gradient-text">Identification System</span>
-        </h1>
-
-        <p className="hero-subtitle">
-          An advanced identification platform empowering families, law enforcement, and accredited organizations to safely locate missing persons. Combining deep-learning facial matching with mandatory investigative verification to guarantee accuracy, accountability, and speed.
-        </p>
-
-        {/* 3 Prominent User Actions */}
-        <div className="hero-actions-container">
-          <div className="hero-actions-label">Get Started &amp; Take Action:</div>
-          <div className="hero-actions">
-            <button
-              type="button"
-              className="action-card action-primary"
-              onClick={() => onOpenModal('signin')}
-            >
-              <div className="action-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                  <polyline points="10 17 15 12 10 7" />
-                  <line x1="15" y1="12" x2="3" y2="12" />
-                </svg>
-              </div>
-              <div className="action-text">
-                <span className="action-title">Sign In</span>
-                <span className="action-desc">Access case reports &amp; active leads</span>
-              </div>
-              <span className="action-arrow">&rarr;</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-card action-secondary"
-              onClick={() => onOpenModal('register')}
-            >
-              <div className="action-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                  <circle cx="8.5" cy="7" r="4" />
-                  <line x1="20" y1="8" x2="20" y2="14" />
-                  <line x1="23" y1="11" x2="17" y2="11" />
-                </svg>
-              </div>
-              <div className="action-text">
-                <span className="action-title">Register as Authorized User</span>
-                <span className="action-desc">For law enforcement, officers &amp; NGOs</span>
-              </div>
-              <span className="action-arrow">&rarr;</span>
-            </button>
-
-            <button
-              type="button"
-              className="action-card action-accent"
-              onClick={() => onOpenModal('track')}
-            >
-              <div className="action-icon">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="11" cy="11" r="8" />
-                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  <line x1="11" y1="8" x2="11" y2="14" />
-                  <line x1="8" y1="11" x2="14" y2="11" />
-                </svg>
-              </div>
-              <div className="action-text">
-                <span className="action-title">Track a Case</span>
-                <span className="action-desc">Real-time status via Case Number</span>
-              </div>
-              <span className="action-arrow">&rarr;</span>
-            </button>
+        {/* Live Animated Biometric HUD Graphic */}
+        <div className="ts-hud-card" aria-label="Live biometric workflow visualization">
+          <div className="ts-hud-topbar">
+            <span>Biometric Analysis Engine</span>
+            <span className="ts-hud-live">
+              <span className="ts-pulse-dot" />
+              buffalo_l Active
+            </span>
           </div>
-        </div>
 
-        {/* Quick Highlights */}
-        <div className="hero-highlights">
-          <div className="highlight-item">
-            <span className="highlight-value">100%</span>
-            <span className="highlight-label">Human-Verified Matches</span>
+          <div className="ts-scanner-viewport">
+            <div className="ts-scan-line" />
+            <svg width="160" height="160" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+              {/* Target Corners */}
+              <path
+                d="M18 40V18H40M120 18H142V40M142 120V142H120M40 142H18V120"
+                stroke="#22d3ee"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              {/* Stylized Face Mesh Nodes */}
+              <ellipse
+                cx="80"
+                cy="78"
+                rx="34"
+                ry="44"
+                stroke="#6366f1"
+                strokeWidth="1.6"
+                strokeDasharray="4 4"
+              />
+              <path
+                d="M54 68C61 63 68 63 72 68M88 68C92 63 99 63 106 68M80 70V88M70 100C76 104 84 104 90 100"
+                stroke="#67e8f9"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+              <circle cx="64" cy="68" r="2.5" fill="#22d3ee" />
+              <circle cx="96" cy="68" r="2.5" fill="#22d3ee" />
+              <circle cx="80" cy="88" r="2.5" fill="#a78bfa" />
+              <circle cx="70" cy="100" r="2" fill="#22d3ee" />
+              <circle cx="90" cy="100" r="2" fill="#22d3ee" />
+            </svg>
           </div>
-          <div className="highlight-divider"></div>
-          <div className="highlight-item">
-            <span className="highlight-value">Privacy-First</span>
-            <span className="highlight-label">Isolated Private Storage</span>
+
+          <div className="ts-hud-telemetry">
+            <span>FACES: 1 VALID</span>
+            <span>NORM: L2 UNIT</span>
+            <span>RANKING SIGNAL</span>
           </div>
-          <div className="highlight-divider"></div>
-          <div className="highlight-item">
-            <span className="highlight-value">Multi-Agency</span>
-            <span className="highlight-label">Role-Restricted Workspaces</span>
+
+          <div className="ts-hud-bars">
+            <div className="ts-hud-bar-row">
+              <div className="ts-hud-bar-head">
+                <span>Candidate Rank #1 (Sample Case)</span>
+                <strong>0.8140</strong>
+              </div>
+              <div className="ts-progress-track">
+                <div className="ts-progress-fill-high" />
+              </div>
+            </div>
+
+            <div className="ts-hud-bar-row">
+              <div className="ts-hud-bar-head">
+                <span>Unrelated Profile Comparison</span>
+                <span>0.1420</span>
+              </div>
+              <div className="ts-progress-track">
+                <div className="ts-progress-fill-low" />
+              </div>
+            </div>
+          </div>
+
+          <div className="ts-hud-footer-note">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            <span>Advisory signal only — human investigator verification required</span>
           </div>
         </div>
       </div>

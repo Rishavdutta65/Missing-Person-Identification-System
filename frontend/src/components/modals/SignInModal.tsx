@@ -1,27 +1,90 @@
 import React, { useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import type { ApprovedUser, UserRole } from '../../types';
 import { ModalBackdrop } from './ModalBackdrop';
 
 interface SignInModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSwitchToRegister: () => void;
+  onAuthSuccess: (user: ApprovedUser, selectedRole: UserRole) => void;
 }
+
+const backendUrl = (
+  import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
+).replace(/\/$/, '');
 
 export const SignInModal: React.FC<SignInModalProps> = ({
   isOpen,
   onClose,
   onSwitchToRegister,
+  onAuthSuccess,
 }) => {
-  const [role, setRole] = useState<'citizen' | 'investigator' | 'admin'>('citizen');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('authorized_user');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setNotice(
-      'Prototype Notice: Authentication API is scheduled for the next development phase. Form inputs are in presentation mode.'
-    );
+    setErrorMsg(null);
+    setBusy(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+
+      if (error) {
+        setErrorMsg(error.message);
+        return;
+      }
+
+      const accessToken = data.session?.access_token;
+      if (!accessToken) {
+        setErrorMsg('Sign-in succeeded, but no session token was returned.');
+        return;
+      }
+
+      const response = await fetch(`${backendUrl}/api/auth/me`, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+        },
+      });
+
+      const body = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        await supabase.auth.signOut();
+        setErrorMsg(body?.detail || `Authorization failed (${response.status}).`);
+        return;
+      }
+
+      const profile = body as ApprovedUser;
+
+      // Enforce Admin role check when Admin portal login is selected
+      if (selectedRole === 'admin' && profile.role !== 'admin') {
+        await supabase.auth.signOut();
+        setErrorMsg(
+          'Access denied: this account does not have Admin privileges. Use Authorized User login.'
+        );
+        return;
+      }
+
+      onAuthSuccess(profile, selectedRole);
+      setPassword('');
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach authentication or backend service.'
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -29,7 +92,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
       <div className="modal-header">
         <div>
           <span className="badge badge-primary">Portal Access</span>
-          <h2 id="signin-modal-title">Sign In to Case Portal</h2>
+          <h2 id="signin-modal-title">Sign In to MPID</h2>
         </div>
         <button
           type="button"
@@ -42,55 +105,59 @@ export const SignInModal: React.FC<SignInModalProps> = ({
       </div>
 
       <p className="modal-description">
-        Access real-time case updates, submit investigative leads, or manage assigned cases.
+        Choose your login mode and sign in with your approved account credentials.
       </p>
 
-      {notice && <div className="prototype-banner" role="status">{notice}</div>}
+      {errorMsg && (
+        <div className="security-notice" role="alert">
+          <strong>Sign-In Notice:</strong> {errorMsg}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="modal-form">
         <div className="form-group">
-          <label htmlFor="signin-role">Select Access Level</label>
-          <div className="segmented-control" role="radiogroup" aria-label="Access role">
+          <label>Sign In As</label>
+          <div
+            className="segmented-control"
+            role="radiogroup"
+            aria-label="Account role"
+            style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}
+          >
             <button
               type="button"
-              className={`segmented-btn ${role === 'citizen' ? 'active' : ''}`}
-              onClick={() => setRole('citizen')}
-              aria-checked={role === 'citizen'}
+              className={`segmented-btn ${selectedRole === 'authorized_user' ? 'active' : ''}`}
+              onClick={() => setSelectedRole('authorized_user')}
+              aria-checked={selectedRole === 'authorized_user'}
               role="radio"
             >
-              Citizen Reporter
+              Authorized User
             </button>
             <button
               type="button"
-              className={`segmented-btn ${role === 'investigator' ? 'active' : ''}`}
-              onClick={() => setRole('investigator')}
-              aria-checked={role === 'investigator'}
+              className={`segmented-btn ${selectedRole === 'admin' ? 'active' : ''}`}
+              onClick={() => setSelectedRole('admin')}
+              aria-checked={selectedRole === 'admin'}
               role="radio"
             >
-              Investigator / Officer
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${role === 'admin' ? 'active' : ''}`}
-              onClick={() => setRole('admin')}
-              aria-checked={role === 'admin'}
-              role="radio"
-            >
-              System Admin
+              Admin
             </button>
           </div>
+          <span className="form-helper">
+            Role and approval status are strictly verified by the backend database.
+          </span>
         </div>
 
         <div className="form-group">
-          <label htmlFor="signin-email">Official or Registered Email</label>
+          <label htmlFor="signin-email">Registered Email</label>
           <input
             id="signin-email"
             type="email"
             required
-            placeholder="officer@police.agency.gov or name@domain.com"
+            placeholder="name@agency.gov"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="form-input"
+            disabled={busy}
           />
         </div>
 
@@ -103,21 +170,26 @@ export const SignInModal: React.FC<SignInModalProps> = ({
             id="signin-password"
             type="password"
             required
-            placeholder="Enter your secure password"
+            placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="form-input"
+            disabled={busy}
           />
         </div>
 
         <div className="modal-actions">
-          <button type="submit" className="btn btn-primary btn-block">
-            Sign In as {role.charAt(0).toUpperCase() + role.slice(1)}
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+            {busy
+              ? 'Verifying Credentials...'
+              : selectedRole === 'admin'
+              ? 'Sign In as Admin'
+              : 'Sign In as Authorized User'}
           </button>
         </div>
 
         <div className="modal-footer">
-          <span>Official law enforcement personnel without an account?</span>{' '}
+          <span>New personnel needing access?</span>{' '}
           <button
             type="button"
             className="link-btn"
@@ -126,7 +198,7 @@ export const SignInModal: React.FC<SignInModalProps> = ({
               onSwitchToRegister();
             }}
           >
-            Register as Authorized User
+            New Registration
           </button>
         </div>
       </form>

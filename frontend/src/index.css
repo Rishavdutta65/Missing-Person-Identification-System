@@ -1,41 +1,41 @@
 /* ==========================================================================
-   Base Design Tokens & Resets
+   TraceSight Design Tokens & Base Styles
    ========================================================================== */
 
 :root {
-  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  
-  /* Color Palette: Dark Law Enforcement Slate & Cyan/Indigo Accents */
-  --bg-main: #0a0d14;
-  --bg-surface: #101623;
-  --bg-surface-elevated: #182234;
-  --bg-surface-glass: rgba(16, 22, 35, 0.75);
-  --bg-input: #131c2e;
-  
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-focus: #3b82f6;
-  --border-accent: rgba(59, 130, 246, 0.3);
-  
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Modern Forensic Command Palette: Midnight Obsidian + Electric Cyan + Indigo */
+  --bg-main: #050811;
+  --bg-surface: rgba(12, 19, 36, 0.84);
+  --bg-surface-elevated: rgba(19, 29, 53, 0.92);
+  --bg-surface-glass: rgba(12, 19, 36, 0.65);
+  --bg-input: #0a1020;
+
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-focus: #22d3ee;
+  --border-accent: rgba(34, 211, 238, 0.32);
+
   --text-main: #f1f5f9;
   --text-muted: #94a3b8;
   --text-dim: #64748b;
-  
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-accent: #06b6d4;
+
+  --color-primary: #6366f1;
+  --color-primary-hover: #4f46e5;
+  --color-accent: #22d3ee;
   --color-warning: #f59e0b;
   --color-warning-bg: rgba(245, 158, 11, 0.12);
   --color-success: #10b981;
-  
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
   --radius-full: 9999px;
-  
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 12px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
-  --shadow-lg: 0 12px 30px -4px rgba(0, 0, 0, 0.7);
-  --shadow-glow: 0 0 25px rgba(59, 130, 246, 0.25);
+
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --shadow-lg: 0 20px 45px rgba(0, 0, 0, 0.72);
+  --shadow-glow: 0 0 32px rgba(34, 211, 238, 0.2);
 }
 
 *, *::before, *::after {
@@ -56,10 +56,13 @@ html {
 body {
   min-height: 100vh;
   overflow-x: hidden;
-  background: 
-    radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.15), transparent 45%),
-    radial-gradient(circle at 100% 50%, rgba(6, 182, 212, 0.08), transparent 35%),
-    var(--bg-main);
+  background-color: var(--bg-main);
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(34, 211, 238, 0.12), transparent 36%),
+    radial-gradient(circle at 85% 18%, rgba(99, 102, 241, 0.14), transparent 38%),
+    radial-gradient(circle at 50% 85%, rgba(16, 185, 129, 0.06), transparent 40%),
+    radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px;
   background-attachment: fixed;
 }
 
@@ -70,13 +73,13 @@ body {
 }
 
 /* ==========================================================================
-   Utility Typography & Badges
+   Typography & Badges
    ========================================================================== */
 
 h1, h2, h3, h4 {
   color: #ffffff;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 a {
@@ -90,7 +93,7 @@ button {
 }
 
 .gradient-text {
-  background: linear-gradient(135deg, #60a5fa 0%, #38bdf8 50%, #818cf8 100%);
+  background: linear-gradient(125deg, #22d3ee 0%, #60a5fa 45%, #a78bfa 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -98,24 +101,24 @@ button {
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.25rem 0.65rem;
+  padding: 0.25rem 0.7rem;
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .badge-primary {
-  background: rgba(59, 130, 246, 0.15);
-  color: #60a5fa;
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(99, 102, 241, 0.16);
+  color: #a5b4fc;
+  border: 1px solid rgba(99, 102, 241, 0.35);
 }
 
 .badge-secondary {
   background: rgba(148, 163, 184, 0.12);
   color: #cbd5e1;
-  border: 1px solid rgba(148, 163, 184, 0.25);
+  border: 1px solid rgba(148, 163, 184, 0.24);
 }
 
 .badge-warning {
@@ -125,9 +128,9 @@ button {
 }
 
 .badge-accent {
-  background: rgba(6, 182, 212, 0.15);
-  color: #38bdf8;
-  border: 1px solid rgba(6, 182, 212, 0.35);
+  background: rgba(34, 211, 238, 0.14);
+  color: #67e8f9;
+  border: 1px solid rgba(34, 211, 238, 0.35);
 }
 
 /* ==========================================================================
@@ -138,55 +141,55 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.625rem 1.25rem;
+  padding: 0.65rem 1.3rem;
   border-radius: var(--radius-md);
-  font-size: 0.925rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  transition: all 0.2s ease;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   border: 1px solid transparent;
   gap: 0.5rem;
   white-space: nowrap;
 }
 
 .btn-sm {
-  padding: 0.45rem 0.9rem;
-  font-size: 0.85rem;
+  padding: 0.48rem 0.95rem;
+  font-size: 0.84rem;
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  background: linear-gradient(135deg, #22d3ee 0%, #6366f1 100%);
   color: #ffffff;
-  border-color: #60a5fa;
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+  border-color: rgba(103, 232, 249, 0.45);
+  box-shadow: 0 4px 16px rgba(99, 102, 241, 0.35);
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
-  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.5);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(34, 211, 238, 0.35);
+  filter: brightness(1.06);
 }
 
 .btn-secondary {
-  background: var(--bg-surface-elevated);
+  background: rgba(30, 41, 59, 0.75);
   color: var(--text-main);
   border-color: var(--border-subtle);
 }
 
 .btn-secondary:hover {
-  background: #1f2c42;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(42, 56, 82, 0.9);
+  border-color: rgba(255, 255, 255, 0.22);
   transform: translateY(-1px);
 }
 
 .btn-outline {
-  background: transparent;
-  color: #93c5fd;
-  border-color: rgba(147, 197, 253, 0.35);
+  background: rgba(34, 211, 238, 0.05);
+  color: #67e8f9;
+  border-color: rgba(34, 211, 238, 0.3);
 }
 
 .btn-outline:hover {
-  background: rgba(147, 197, 253, 0.1);
-  border-color: #93c5fd;
+  background: rgba(34, 211, 238, 0.14);
+  border-color: #22d3ee;
   transform: translateY(-1px);
 }
 

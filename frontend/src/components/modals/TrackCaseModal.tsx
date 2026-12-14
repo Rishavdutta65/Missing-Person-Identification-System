@@ -6,20 +6,61 @@ interface TrackCaseModalProps {
   onClose: () => void;
 }
 
+interface PublicMilestone {
+  title: string;
+  description: string;
+  state: 'completed' | 'current' | 'upcoming';
+  timestamp: string | null;
+}
+
+interface PublicTrackResult {
+  case_number: string;
+  status: string;
+  is_closed: boolean;
+  last_updated: string | null;
+  milestones: PublicMilestone[];
+}
+
+const backendUrl = (
+  import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
+).replace(/\/$/, '');
+
 export const TrackCaseModal: React.FC<TrackCaseModalProps> = ({ isOpen, onClose }) => {
   const [caseNumber, setCaseNumber] = useState('');
-  const [showDemo, setShowDemo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [result, setResult] = useState<PublicTrackResult | null>(null);
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (caseNumber.trim()) {
-      setShowDemo(true);
-    }
-  };
+    const cleaned = caseNumber.trim();
+    if (!cleaned) return;
 
-  const resetToSample = () => {
-    setCaseNumber('MP-2026-0814');
-    setShowDemo(true);
+    setBusy(true);
+    setErrorMsg(null);
+    setResult(null);
+
+    try {
+      const response = await fetch(
+        `${backendUrl}/api/public/track/${encodeURIComponent(cleaned)}`
+      );
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setErrorMsg(data?.detail || `Unable to track case (${response.status}).`);
+        return;
+      }
+
+      setResult(data as PublicTrackResult);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach the tracking server right now.'
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -40,7 +81,8 @@ export const TrackCaseModal: React.FC<TrackCaseModalProps> = ({ isOpen, onClose 
       </div>
 
       <p className="modal-description">
-        Families, witnesses, and authorized agencies can view verified timeline milestones and investigation status updates.
+        Enter a registered Case ID to view its current status and general investigation stage.
+        Sensitive photos and investigative notes are kept private.
       </p>
 
       <form onSubmit={handleSearch} className="modal-form">
@@ -48,71 +90,53 @@ export const TrackCaseModal: React.FC<TrackCaseModalProps> = ({ isOpen, onClose 
           <input
             type="text"
             required
-            placeholder="Enter case number (e.g. MP-2026-0814)"
+            placeholder="Enter case number (e.g. MP-2026-...)"
             value={caseNumber}
             onChange={(e) => setCaseNumber(e.target.value)}
             className="form-input track-input"
+            disabled={busy}
           />
-          <button type="submit" className="btn btn-primary">
-            Track Case
+          <button type="submit" className="btn btn-primary" disabled={busy}>
+            {busy ? 'Checking...' : 'Track Case'}
           </button>
         </div>
       </form>
 
-      {!showDemo ? (
-        <div className="demo-helper">
-          <p>Want to preview how timeline milestones look?</p>
-          <button type="button" className="btn btn-outline btn-sm" onClick={resetToSample}>
-            Load Sample Case (MP-2026-0814)
-          </button>
+      {errorMsg && (
+        <div className="security-notice" role="alert" style={{ marginTop: '1.25rem', marginBottom: 0 }}>
+          {errorMsg}
         </div>
-      ) : (
+      )}
+
+      {result && (
         <div className="timeline-preview">
           <div className="timeline-header">
             <div>
-              <span className="timeline-case-id">{caseNumber || 'MP-2026-0814'}</span>
-              <span className="status-pill status-investigating">Investigation Active</span>
+              <span className="timeline-case-id">{result.case_number}</span>
+              <span className="status-pill status-investigating">{result.status}</span>
             </div>
-            <span className="timeline-updated">Updated: 2 hours ago</span>
+            {result.last_updated && (
+              <span className="timeline-updated">
+                Updated: {new Date(result.last_updated).toLocaleDateString()}
+              </span>
+            )}
           </div>
 
           <div className="timeline-milestones">
-            <div className="milestone completed">
-              <div className="milestone-indicator">✓</div>
-              <div className="milestone-content">
-                <h4>Case Registered &amp; Verified</h4>
-                <p>Initial report logged by Central Precinct. Identifying metadata and photos securely stored.</p>
-                <time>Nov 20, 2026 • 10:15 AM</time>
-              </div>
-            </div>
-
-            <div className="milestone completed">
-              <div className="milestone-indicator">✓</div>
-              <div className="milestone-content">
-                <h4>AI Biometric Extraction</h4>
-                <p>High-resolution facial landmarks extracted and encrypted. Vector similarity probe initiated.</p>
-                <time>Nov 20, 2026 • 11:40 AM</time>
-              </div>
-            </div>
-
-            <div className="milestone current">
-              <div className="milestone-indicator">●</div>
-              <div className="milestone-content">
-                <h4>Potential Sighting Under Human Review</h4>
-                <div className="alert alert-warning-subtle">
-                  <strong>Important:</strong> AI match flagged a potential CCTV candidate (Score: 88.4%). Designated Lead Investigator is conducting mandatory visual and contextual validation.
+            {result.milestones.map((m, idx) => (
+              <div key={idx} className={`milestone ${m.state}`}>
+                <div className="milestone-indicator">
+                  {m.state === 'completed' ? '✓' : m.state === 'current' ? '●' : '○'}
                 </div>
-                <time>Nov 22, 2026 • 04:30 PM</time>
+                <div className="milestone-content">
+                  <h4>{m.title}</h4>
+                  <p>{m.description}</p>
+                  {m.timestamp && (
+                    <time>{new Date(m.timestamp).toLocaleString()}</time>
+                  )}
+                </div>
               </div>
-            </div>
-
-            <div className="milestone upcoming">
-              <div className="milestone-indicator">○</div>
-              <div className="milestone-content">
-                <h4>Field Verification &amp; Safe Resolution</h4>
-                <p>Pending field dispatch, identity confirmation, and reunification protocol.</p>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       )}

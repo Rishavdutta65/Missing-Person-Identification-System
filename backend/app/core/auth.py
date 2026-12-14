@@ -42,7 +42,10 @@ def require_approved_user(
     try:
         result = (
             supabase.table("profiles")
-            .select("user_id, full_name, approval_status")
+            .select(
+                "user_id, full_name, email, phone, organization, "
+                "designation, role, approval_status"
+            )
             .eq("user_id", str(user.id))
             .maybe_single()
             .execute()
@@ -60,7 +63,18 @@ def require_approved_user(
             detail="No authorization profile found.",
         )
 
-    if profile.get("approval_status") != "approved":
+    approval_status = profile.get("approval_status")
+    if approval_status == "pending":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your registration is pending Admin approval.",
+        )
+    if approval_status == "rejected":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your registration request was rejected by the Admin.",
+        )
+    if approval_status != "approved":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User is not approved.",
@@ -69,6 +83,21 @@ def require_approved_user(
     return {
         "user_id": str(user.id),
         "full_name": profile.get("full_name"),
-        "approval_status": profile.get("approval_status"),
+        "email": profile.get("email") or user.email,
+        "phone": profile.get("phone"),
+        "organization": profile.get("organization"),
+        "designation": profile.get("designation"),
+        "role": profile.get("role") or "authorized_user",
+        "approval_status": approval_status,
     }
 
+
+def require_admin_user(
+    current_user: Dict[str, Any] = Depends(require_approved_user),
+) -> Dict[str, Any]:
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required.",
+        )
+    return current_user

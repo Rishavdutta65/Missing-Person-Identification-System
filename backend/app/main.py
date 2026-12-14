@@ -10,8 +10,14 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from app.api.admin import router as admin_router
+from app.api.cases import router as cases_router
+from app.api.investigations import router as investigations_router
+from app.api.profile import router as profile_router
+from app.api.public import router as public_router
 from app.core.auth import require_approved_user
 
 
@@ -20,6 +26,16 @@ AI_SERVICE_URL = os.getenv(
     "AI_SERVICE_URL",
     "http://127.0.0.1:8001",
 ).rstrip("/")
+
+# Allowed browser origins for local frontend development
+ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "CORS_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
+    ).split(",")
+    if origin.strip()
+]
 
 # Reasonable HTTP timeout configuration for AI operations
 AI_TIMEOUT = httpx.Timeout(
@@ -34,6 +50,20 @@ app = FastAPI(
     description="Backend API service for Missing Person Identification System",
     version="0.1.0",
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(public_router)
+app.include_router(profile_router)
+app.include_router(admin_router)
+app.include_router(cases_router)
+app.include_router(investigations_router)
 
 
 class CandidateItem(BaseModel):

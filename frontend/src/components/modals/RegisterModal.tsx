@@ -7,35 +7,164 @@ interface RegisterModalProps {
   onSwitchToSignIn: () => void;
 }
 
+const backendUrl = (
+  import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
+).replace(/\/$/, '');
+
+const COUNTRY_CODES = [
+  { code: '+91', label: '+91 (IN)' },
+  { code: '+1', label: '+1 (US/CA)' },
+  { code: '+44', label: '+44 (UK)' },
+  { code: '+61', label: '+61 (AU)' },
+  { code: '+971', label: '+971 (UAE)' },
+  { code: '+65', label: '+65 (SG)' },
+];
+
+const DESIGNATION_TO_DEPARTMENTS: Record<string, string[]> = {
+  'Investigating Officer': [
+    'Criminal Investigation Department (CID)',
+    'Missing Persons Bureau',
+    'Local Police Station / Precinct',
+    'Special Task Force',
+  ],
+  'Senior Police Officer': [
+    'State Police Headquarters',
+    'District Superintendent Office',
+    'Crime Branch',
+    'Anti-Human Trafficking Unit (AHTU)',
+  ],
+  'Forensic / Cyber Analyst': [
+    'State Forensic Science Laboratory',
+    'Digital & Biometric Forensics Unit',
+    'Cyber Crime Cell',
+  ],
+  'Missing Persons Case Coordinator': [
+    'Childline / Child Protection Unit',
+    'State Missing Persons Cell',
+    'District Welfare & Recovery Unit',
+  ],
+  'Accredited NGO Case Worker': [
+    'Child Rights & Rescue NGO',
+    'Senior Citizen Care & Recovery NGO',
+    'Disaster & Missing Relief Foundation',
+  ],
+};
+
+const DESIGNATIONS = Object.keys(DESIGNATION_TO_DEPARTMENTS);
+
 export const RegisterModal: React.FC<RegisterModalProps> = ({
   isOpen,
   onClose,
   onSwitchToSignIn,
 }) => {
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    agency: '',
-    badgeNumber: '',
-    roleRequested: 'investigator',
-    stationLocation: '',
-  });
-  const [notice, setNotice] = useState<string | null>(null);
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [countryCode, setCountryCode] = useState('+91');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [designation, setDesignation] = useState('');
+  const [organization, setOrganization] = useState('');
+  const [password, setPassword] = useState('');
+  const [idProof, setIdProof] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
+
+  const departmentOptions = designation
+    ? DESIGNATION_TO_DEPARTMENTS[designation] || []
+    : [];
+
+  const handleDesignationChange = (nextDesignation: string) => {
+    setDesignation(nextDesignation);
+    setOrganization(''); // Reset department so user picks a matching one
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setNotice(
-      'Prototype Notice: Registration requests are queued for administrative review. Backend credential verification will be connected in subsequent phases.'
-    );
+    setNotice(null);
+    setIsError(false);
+
+    if (!designation || !organization) {
+      setIsError(true);
+      setNotice('Please select both your Designation and Department.');
+      return;
+    }
+
+    if (!idProof) {
+      setIsError(true);
+      setNotice('Please upload a Proof of Identity file (JPG, PNG, WebP, or PDF).');
+      return;
+    }
+
+    if (password.length < 8) {
+      setIsError(true);
+      setNotice('Password must be at least 8 characters long.');
+      return;
+    }
+
+    const cleanedDigits = phoneNumber.replace(/\s+/g, '').trim();
+    if (!cleanedDigits || cleanedDigits.length < 7) {
+      setIsError(true);
+      setNotice('Please enter a valid mobile number.');
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('full_name', fullName.trim());
+      formData.append('email', email.trim());
+      formData.append('password', password);
+      formData.append('phone', `${countryCode} ${cleanedDigits}`);
+      formData.append('designation', designation);
+      formData.append('organization', organization);
+      formData.append('id_proof', idProof);
+
+      const response = await fetch(`${backendUrl}/api/public/register`, {
+        method: 'POST',
+        body: formData,
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setIsError(true);
+        setNotice(result?.detail || `Registration failed (${response.status}).`);
+        return;
+      }
+
+      setIsError(false);
+      setNotice(
+        result?.message ||
+          'Registration submitted! Please wait for Admin approval before signing in.'
+      );
+      setFullName('');
+      setEmail('');
+      setCountryCode('+91');
+      setPhoneNumber('');
+      setDesignation('');
+      setOrganization('');
+      setPassword('');
+      setIdProof(null);
+      setFileInputKey((k) => k + 1);
+    } catch (err) {
+      setIsError(true);
+      setNotice(
+        err instanceof Error ? err.message : 'Unable to submit registration right now.'
+      );
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <ModalBackdrop isOpen={isOpen} onClose={onClose} titleId="register-modal-title">
       <div className="modal-header">
         <div>
-          <span className="badge badge-warning">Law Enforcement &amp; NGO</span>
-          <h2 id="register-modal-title">Register as Authorized Personnel</h2>
+          <span className="badge badge-warning">Authorized Personnel</span>
+          <h2 id="register-modal-title">New Registration Request</h2>
         </div>
         <button
           type="button"
@@ -48,113 +177,166 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
       </div>
 
       <div className="security-notice">
-        <strong>Authorization Requirement:</strong> Privileged accounts (investigator, officer) require manual badge and agency verification by a system administrator before access to forensic match tools is granted.
+        <strong>Admin Approval Required:</strong> Choose your designation and matching department,
+        set a password, and upload Proof of Identity. Your account stays <strong>pending</strong>{' '}
+        until approved by the Admin.
       </div>
 
-      {notice && <div className="prototype-banner" role="status">{notice}</div>}
+      {notice && (
+        <div
+          className={isError ? 'security-notice' : 'prototype-banner'}
+          role="status"
+        >
+          {notice}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="modal-form">
         <div className="form-row">
           <div className="form-group">
-            <label htmlFor="reg-fullname">Full Name</label>
+            <label htmlFor="reg-fullname">Full Name *</label>
             <input
               id="reg-fullname"
               type="text"
               required
               placeholder="Officer Jane Doe"
-              value={formData.fullName}
-              onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
               className="form-input"
+              disabled={busy}
             />
           </div>
           <div className="form-group">
-            <label htmlFor="reg-email">Official Agency Email</label>
+            <label htmlFor="reg-email">Official Email *</label>
             <input
               id="reg-email"
               type="email"
               required
-              placeholder="jane.doe@police.gov"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              placeholder="jane.doe@agency.gov"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="form-input"
+              disabled={busy}
             />
           </div>
         </div>
 
         <div className="form-row">
           <div className="form-group">
-            <label htmlFor="reg-agency">Department / Agency</label>
-            <input
-              id="reg-agency"
-              type="text"
-              required
-              placeholder="State Police / Child Protection"
-              value={formData.agency}
-              onChange={(e) => setFormData({ ...formData, agency: e.target.value })}
-              className="form-input"
-            />
+            <label htmlFor="reg-phone">Mobile Number *</label>
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <select
+                aria-label="Country code"
+                value={countryCode}
+                onChange={(e) => setCountryCode(e.target.value)}
+                className="form-select"
+                style={{ width: '122px', flexShrink: 0 }}
+                disabled={busy}
+              >
+                {COUNTRY_CODES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                id="reg-phone"
+                type="tel"
+                required
+                placeholder="9876543210"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                className="form-input"
+                disabled={busy}
+              />
+            </div>
           </div>
+
           <div className="form-group">
-            <label htmlFor="reg-badge">Official Badge or ID Number</label>
+            <label htmlFor="reg-password">Choose Password (min 8 chars) *</label>
             <input
-              id="reg-badge"
-              type="text"
+              id="reg-password"
+              type="password"
               required
-              placeholder="e.g. BADGE-49210"
-              value={formData.badgeNumber}
-              onChange={(e) => setFormData({ ...formData, badgeNumber: e.target.value })}
+              minLength={8}
+              placeholder="Create a secure password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
               className="form-input"
+              disabled={busy}
             />
           </div>
         </div>
 
         <div className="form-row">
           <div className="form-group">
-            <label htmlFor="reg-role">Requested Role</label>
+            <label htmlFor="reg-designation">Designation *</label>
             <select
-              id="reg-role"
+              id="reg-designation"
+              required
+              value={designation}
+              onChange={(e) => handleDesignationChange(e.target.value)}
               className="form-select"
-              value={formData.roleRequested}
-              onChange={(e) => setFormData({ ...formData, roleRequested: e.target.value })}
+              disabled={busy}
             >
-              <option value="investigator">Lead Investigator</option>
-              <option value="officer">Field Verification Officer</option>
-              <option value="ngo_analyst">Accredited NGO Case Worker</option>
+              <option value="">-- Select Designation --</option>
+              {DESIGNATIONS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </select>
           </div>
+
           <div className="form-group">
-            <label htmlFor="reg-phone">Contact Phone</label>
-            <input
-              id="reg-phone"
-              type="tel"
-              placeholder="+1 (555) 019-2834"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="form-input"
-            />
+            <label htmlFor="reg-org">Department *</label>
+            <select
+              id="reg-org"
+              required
+              value={organization}
+              onChange={(e) => setOrganization(e.target.value)}
+              className="form-select"
+              disabled={busy || !designation}
+            >
+              <option value="">
+                {designation ? '-- Select Department --' : 'Select Designation First'}
+              </option>
+              {departmentOptions.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
         <div className="form-group">
-          <label htmlFor="reg-station">Police Station / Jurisdiction Office</label>
+          <label htmlFor="reg-id-proof">Proof of Identity (JPG, PNG, WebP, or PDF) *</label>
           <input
-            id="reg-station"
-            type="text"
-            placeholder="Central District Precinct 4"
-            value={formData.stationLocation}
-            onChange={(e) => setFormData({ ...formData, stationLocation: e.target.value })}
+            key={fileInputKey}
+            id="reg-id-proof"
+            type="file"
+            accept="image/*,.pdf"
+            required
+            onChange={(e) => setIdProof(e.target.files?.[0] ?? null)}
             className="form-input"
+            disabled={busy}
           />
+          {idProof && (
+            <span className="form-helper">
+              Selected: {idProof.name} ({Math.round(idProof.size / 1024)} KB)
+            </span>
+          )}
         </div>
 
         <div className="modal-actions">
-          <button type="submit" className="btn btn-primary btn-block">
-            Submit Credentials for Verification
+          <button type="submit" className="btn btn-primary btn-block" disabled={busy}>
+            {busy ? 'Submitting Registration...' : 'Submit Registration for Approval'}
           </button>
         </div>
 
         <div className="modal-footer">
-          <span>Already authorized?</span>{' '}
+          <span>Already approved?</span>{' '}
           <button
             type="button"
             className="link-btn"

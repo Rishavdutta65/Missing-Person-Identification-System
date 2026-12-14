@@ -1,27 +1,28 @@
 import React from 'react';
-import type { ModalType } from '../types';
+import type { ApprovedUser, ModalType } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface NavbarProps {
   onOpenModal: (type: ModalType) => void;
+  user: ApprovedUser | null;
+  showingWorkspace: boolean;
+  onToggleWorkspace: () => void;
+  onSignOut: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({ onOpenModal }) => {
+export const Navbar: React.FC<NavbarProps> = ({
+  onOpenModal,
+  user,
+  showingWorkspace,
+  onToggleWorkspace,
+  onSignOut,
+}) => {
   return (
     <header className="navbar">
       <div className="navbar-container">
-        <a href="#" className="brand-logo" aria-label="Missing Person Identification System Home">
-          <div className="logo-symbol">MP</div>
-          <div className="logo-text">
-            <span className="brand-title">MPID System</span>
-            <span className="brand-badge">Prototype</span>
-          </div>
+        <a href="#" aria-label="TraceSight Home">
+          <BrandLogo />
         </a>
-
-        <nav className="nav-menu" aria-label="Main Navigation">
-          <a href="#workflow" className="nav-link">Workflow</a>
-          <a href="#human-verification" className="nav-link">Human Oversight</a>
-          <a href="#capabilities" className="nav-link">Capabilities</a>
-        </nav>
 
         <div className="nav-actions">
           <button
@@ -31,20 +32,42 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenModal }) => {
           >
             Track Case
           </button>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => onOpenModal('register')}
-          >
-            Register Personnel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => onOpenModal('signin')}
-          >
-            Sign In
-          </button>
+
+          {user ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={onToggleWorkspace}
+              >
+                {showingWorkspace ? 'View Home' : 'Dashboard'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={onSignOut}
+              >
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => onOpenModal('register')}
+              >
+                New Registration
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => onOpenModal('signin')}
+              >
+                Sign In
+              </button>
+            </>
+          )}
         </div>
       </div>
     </header>
