@@ -95,6 +95,7 @@ button {
 .gradient-text {
   background: linear-gradient(125deg, #22d3ee 0%, #60a5fa 45%, #a78bfa 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
