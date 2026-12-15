@@ -207,7 +207,7 @@ async def list_investigations(
             supabase.table("investigations")
             .select("id, storage_path, submitted_by, status, filters, created_at")
             .order("created_at", desc=True)
-            .limit(15)
+            .limit(30)
             .execute()
         )
         investigations = inv_res.data or []
@@ -300,14 +300,7 @@ async def create_investigation(
     top_k: Optional[str] = Form("5"),
     current_user: dict = Depends(require_approved_user),
 ) -> Dict[str, Any]:
-    """
-    Create a new investigation:
-    1. Validate image and extract 512-D query embedding from AI service.
-    2. Load embeddings for open cases (active, pending, under_review).
-    3. Rank candidates using AI service /rank.
-    4. Apply similarity threshold to determine candidate list vs No Match Found.
-    5. Store investigation image in private Storage + save records in Supabase.
-    """
+    """Create a new investigation and rank against open cases."""
     threshold = DEFAULT_MATCH_THRESHOLD
     if min_similarity is not None and min_similarity.strip() != "":
         try:
@@ -569,4 +562,50 @@ async def review_candidate_result(
         "review_notes": updated_row.get("review_notes") if updated_row else cleaned_notes,
         "reviewed_at": updated_row.get("reviewed_at") if updated_row else now_iso,
         "investigation_status": "reviewed" if any_reviewed else "completed",
+    }
+
+
+@router.delete("/{investigation_id}")
+async def delete_investigation_permanently(
+    investigation_id: str,
+    current_user: dict = Depends(require_approved_user),
+) -> Dict[str, Any]:
+    """
+    Permanently delete an investigation record, its results (via cascade),
+    and its uploaded investigation image from Supabase Storage.
+    """
+    try:
+        inv_res = (
+            supabase.table("investigations")
+            .select("id, storage_path")
+            .eq("id", investigation_id)
+            .limit(1)
+            .execute()
+        )
+        rows = inv_res.data or []
+        if not rows:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Investigation not found.",
+            )
+
+        storage_path = rows[0].get("storage_path")
+        if storage_path:
+            try:
+                supabase.storage.from_(STORAGE_BUCKET).remove([storage_path])
+            except Exception:
+                pass
+
+        supabase.table("investigations").delete().eq("id", investigation_id).execute()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to permanently delete investigation: {exc}",
+        )
+
+    return {
+        "message": "Investigation and its stored image were permanently deleted.",
+        "investigation_id": investigation_id,
     }

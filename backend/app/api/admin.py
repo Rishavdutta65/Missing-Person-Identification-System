@@ -113,6 +113,88 @@ async def update_registration_status(
     }
 
 
+@router.delete("/registrations/{target_user_id}")
+async def permanently_delete_user_registration(
+    target_user_id: str,
+    admin_user: dict = Depends(require_admin_user),
+) -> Dict[str, Any]:
+    """
+    Permanently delete a user registration/profile, their stored ID proof,
+    and their Supabase Auth account (Admin only; cannot delete self).
+    Any cases/investigations created by that user are safely reassigned to the Admin
+    so historical case records are never lost or broken.
+    """
+    if target_user_id == admin_user["user_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot permanently delete your own Admin account.",
+        )
+
+    try:
+        prof_res = (
+            supabase.table("profiles")
+            .select("user_id, full_name, email, id_proof_path")
+            .eq("user_id", target_user_id)
+            .limit(1)
+            .execute()
+        )
+        rows = prof_res.data or []
+        if not rows:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User profile not found.",
+            )
+        profile = rows[0]
+
+        # 1. Remove stored ID proof from private Storage if present
+        id_proof_path = profile.get("id_proof_path")
+        if id_proof_path:
+            try:
+                supabase.storage.from_(STORAGE_BUCKET).remove([id_proof_path])
+            except Exception:
+                pass
+
+        # 2. Reassign or clear foreign-key references so deletion never fails
+        admin_id = admin_user["user_id"]
+        supabase.table("cases").update({"registered_by": admin_id}).eq(
+            "registered_by", target_user_id
+        ).execute()
+        supabase.table("cases").update({"archived_by": None}).eq(
+            "archived_by", target_user_id
+        ).execute()
+        supabase.table("case_photos").update({"uploaded_by": None}).eq(
+            "uploaded_by", target_user_id
+        ).execute()
+        supabase.table("investigations").update({"submitted_by": admin_id}).eq(
+            "submitted_by", target_user_id
+        ).execute()
+        supabase.table("investigation_results").update({"reviewed_by": None}).eq(
+            "reviewed_by", target_user_id
+        ).execute()
+        supabase.table("archived_cases").update({"archived_by": admin_id}).eq(
+            "archived_by", target_user_id
+        ).execute()
+
+        # 3. Delete profile row and Supabase Auth user
+        supabase.table("profiles").delete().eq("user_id", target_user_id).execute()
+        try:
+            supabase.auth.admin.delete_user(target_user_id)
+        except Exception:
+            pass
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to permanently delete user: {exc}",
+        )
+
+    return {
+        "message": f"User {profile.get('full_name') or target_user_id} and their ID proof were permanently deleted.",
+        "user_id": target_user_id,
+    }
+
+
 @router.get("/archived-cases")
 async def list_archived_cases(
     admin_user: dict = Depends(require_admin_user),
@@ -196,13 +278,7 @@ async def permanently_delete_archived_case(
     case_id: str,
     admin_user: dict = Depends(require_admin_user),
 ) -> Dict[str, Any]:
-    """
-    Permanently delete an archived case from Supabase:
-    1. Verify the case is archived.
-    2. Delete all associated photos from private Storage (`mpid-photos`).
-    3. Remove dependent investigation_results references.
-    4. Remove archived_cases log and the `cases` row (which cascades `case_photos`).
-    """
+    """Permanently delete an archived case from Supabase DB and Storage."""
     try:
         case_res = (
             supabase.table("cases")
@@ -224,7 +300,6 @@ async def permanently_delete_archived_case(
                 detail="Only archived cases can be permanently deleted.",
             )
 
-        # Collect all storage paths linked to this case
         storage_paths: List[str] = []
 
         photos_res = (
@@ -254,12 +329,10 @@ async def permanently_delete_archived_case(
         if unique_paths:
             supabase.storage.from_(STORAGE_BUCKET).remove(unique_paths)
 
-        # Delete references in investigation_results first to satisfy FK constraint
         supabase.table("investigation_results").delete().eq(
             "candidate_case_id", case_id
         ).execute()
 
-        # Delete archive log entry and case row (cascades case_photos)
         supabase.table("archived_cases").delete().eq(
             "original_case_id", case_id
         ).execute()

@@ -17,12 +17,24 @@ const backendUrl = (
   import.meta.env.VITE_BACKEND_URL || 'http://127.0.0.1:8000'
 ).replace(/\/$/, '');
 
+const CLEARED_INV_KEY = 'tracesight_cleared_investigations';
+
 const REVIEW_LABELS: Record<ReviewStatus, string> = {
   pending: 'Pending Human Review',
   possible_match: 'Possible Match (Human Reviewed)',
   not_a_match: 'Not a Match (Dismissed)',
   escalated: 'Escalated for Field Verification',
 };
+
+function readClearedIds(): string[] {
+  try {
+    const raw = localStorage.getItem(CLEARED_INV_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export function InvestigationMatcher({
   user,
@@ -42,8 +54,21 @@ export function InvestigationMatcher({
   const [history, setHistory] = useState<InvestigationRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
 
+  const [clearedIds, setClearedIds] = useState<string[]>(readClearedIds);
+  const [showHistoryView, setShowHistoryView] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
   const [notesByResult, setNotesByResult] = useState<Record<string, string>>({});
   const [savingReviewId, setSavingReviewId] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CLEARED_INV_KEY, JSON.stringify(clearedIds));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [clearedIds]);
 
   useEffect(() => {
     if (!file) {
@@ -72,8 +97,12 @@ export function InvestigationMatcher({
       if (response.ok && Array.isArray(result)) {
         const records = result as InvestigationRecord[];
         setHistory(records);
-        if (!activeInvestigation && records.length > 0) {
-          setActiveInvestigation(records[0]);
+        const hidden = readClearedIds();
+        const visible = records.filter(
+          (r) => !hidden.includes(r.investigation_id)
+        );
+        if (!activeInvestigation && visible.length > 0) {
+          setActiveInvestigation(visible[0]);
         }
       }
     } catch {
@@ -86,6 +115,25 @@ export function InvestigationMatcher({
   useEffect(() => {
     loadHistory();
   }, []);
+
+  function clearFromMainScreen(investigationId: string) {
+    setClearedIds((prev) =>
+      prev.includes(investigationId) ? prev : [...prev, investigationId]
+    );
+    if (activeInvestigation?.investigation_id === investigationId) {
+      setActiveInvestigation(null);
+    }
+  }
+
+  function clearAllFromMainScreen() {
+    const allIds = history.map((h) => h.investigation_id);
+    setClearedIds((prev) => Array.from(new Set([...prev, ...allIds])));
+    setActiveInvestigation(null);
+  }
+
+  function restoreToMainScreen(investigationId: string) {
+    setClearedIds((prev) => prev.filter((id) => id !== investigationId));
+  }
 
   async function handleRunInvestigation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,6 +182,7 @@ export function InvestigationMatcher({
       const record = result as InvestigationRecord;
       setActiveInvestigation(record);
       setHistory((prev) => [record, ...prev]);
+      setShowHistoryView(false);
 
       setFile(null);
       setFileInputKey((k) => k + 1);
@@ -230,19 +279,88 @@ export function InvestigationMatcher({
     }
   }
 
+  async function handlePermanentDelete(investigationId: string) {
+    setDeletingId(investigationId);
+    setNotice('');
+    setIsError(false);
+
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      const accessToken = data.session?.access_token;
+      if (!accessToken) return;
+
+      const response = await fetch(
+        `${backendUrl}/api/investigations/${investigationId}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }
+      );
+
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        setIsError(true);
+        setNotice(result?.detail || `Delete failed (${response.status}).`);
+        return;
+      }
+
+      setHistory((prev) =>
+        prev.filter((item) => item.investigation_id !== investigationId)
+      );
+      setClearedIds((prev) => prev.filter((id) => id !== investigationId));
+      if (activeInvestigation?.investigation_id === investigationId) {
+        setActiveInvestigation(null);
+      }
+      setConfirmDeleteId(null);
+      setIsError(false);
+      setNotice(
+        result?.message || 'Investigation permanently deleted from database and storage.'
+      );
+    } catch (err) {
+      setIsError(true);
+      setNotice(
+        err instanceof Error ? err.message : 'Unable to delete investigation.'
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const visibleRecent = history.filter(
+    (item) => !clearedIds.includes(item.investigation_id)
+  );
+
   return (
     <section className="section investigation-section">
+      {/* Top Toolbar with History Toggle */}
       <div className="investigation-card">
         <div className="investigation-topbar">
           <div>
             <span className="badge badge-primary">Approved Investigator Workspace</span>
-            <h1 className="investigation-title">Investigation &amp; Candidate Matching</h1>
+            <h1 className="investigation-title">
+              {showHistoryView
+                ? `Investigation History (${history.length})`
+                : 'Investigation & Candidate Matching'}
+            </h1>
             <p className="investigation-subtitle">
               Signed in as <strong>{user.full_name || user.user_id}</strong> ({user.approval_status})
             </p>
           </div>
 
           <div className="investigation-topbar-actions">
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setShowHistoryView((prev) => !prev);
+                setConfirmDeleteId(null);
+              }}
+            >
+              {showHistoryView
+                ? 'Back to Investigation Screen'
+                : `History (${history.length})`}
+            </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={onBackHome}>
               Back to Home
             </button>
@@ -252,91 +370,233 @@ export function InvestigationMatcher({
           </div>
         </div>
 
-        <div className="security-notice">
-          <strong>Human Verification Required:</strong> AI similarity scores are ranking signals
-          only—never proof of identity or an identity probability. Every candidate must be verified
-          visually and contextually by an authorized investigator.
-        </div>
-
-        <form onSubmit={handleRunInvestigation} className="modal-form">
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="matcher-image">Investigation Photograph (One Face) *</label>
-              <input
-                key={fileInputKey}
-                id="matcher-image"
-                type="file"
-                accept="image/*"
-                required
-                className="form-input"
-                disabled={busy}
-                onChange={(e) => {
-                  setFile(e.target.files?.[0] ?? null);
-                  setNotice('');
-                  setIsError(false);
-                }}
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="matcher-threshold">
-                Minimum Similarity Threshold (0.00 – 1.00)
-              </label>
-              <input
-                id="matcher-threshold"
-                type="number"
-                step="0.05"
-                min="0"
-                max="1"
-                value={minSimilarity}
-                onChange={(e) => setMinSimilarity(e.target.value)}
-                className="form-input"
-                disabled={busy}
-              />
-              <span className="form-helper">
-                Default 0.45. Candidates below this score trigger &ldquo;No Match Found&rdquo;.
-              </span>
-            </div>
-          </div>
-
-          {previewUrl && (
-            <div className="query-preview-row">
-              <img
-                src={previewUrl}
-                alt="Selected investigation preview"
-                className="query-preview-img"
-              />
-              <div>
-                <div className="case-item-name">{file?.name}</div>
-                <span className="form-helper">
-                  Ready to extract 512-D embedding and compare against registered cases.
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="modal-actions">
-            <button type="submit" className="btn btn-primary" disabled={busy || !file}>
-              {busy
-                ? 'Running AI Comparison Against Registered Cases...'
-                : 'Run Investigation & Rank Candidates'}
-            </button>
-          </div>
-        </form>
-
         {notice && (
           <div
             className={isError ? 'security-notice' : 'prototype-banner'}
             role="status"
-            style={{ marginTop: '1.25rem', marginBottom: 0 }}
           >
             {notice}
           </div>
         )}
+
+        {showHistoryView ? (
+          <div>
+            <div className="cases-list-header">
+              <p className="modal-description" style={{ marginBottom: 0 }}>
+                All saved investigations are stored here. Clearing items from the main screen keeps
+                them here safely; use <strong>Delete Permanently</strong> to erase database records
+                and stored images.
+              </p>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={loadHistory}
+                disabled={loadingHistory}
+              >
+                {loadingHistory ? 'Refreshing...' : 'Refresh'}
+              </button>
+            </div>
+
+            {loadingHistory ? (
+              <p className="investigation-subtitle">Loading history...</p>
+            ) : history.length === 0 ? (
+              <p className="investigation-subtitle">No investigation history found.</p>
+            ) : (
+              <div className="cases-grid">
+                {history.map((item) => {
+                  const isCleared = clearedIds.includes(item.investigation_id);
+                  const isConfirming = confirmDeleteId === item.investigation_id;
+                  const isDeleting = deletingId === item.investigation_id;
+
+                  return (
+                    <div key={item.investigation_id} className="candidate-review-card">
+                      <div
+                        className="case-item-card"
+                        style={{ padding: 0, border: 'none', background: 'transparent' }}
+                      >
+                        <div className="case-photo-box" style={{ width: '68px', height: '68px' }}>
+                          {item.investigation_photo_url ? (
+                            <img
+                              src={item.investigation_photo_url}
+                              alt="Investigation history"
+                              className="case-photo-img"
+                            />
+                          ) : (
+                            <span className="form-helper">N/A</span>
+                          )}
+                        </div>
+
+                        <div className="case-item-info">
+                          <div className="case-item-badges">
+                            <span className="badge badge-secondary">{item.status}</span>
+                            <span
+                              className={`badge ${
+                                item.match_found ? 'badge-primary' : 'badge-warning'
+                              }`}
+                            >
+                              {item.match_found
+                                ? `${item.candidates.length} Candidate(s)`
+                                : 'No Match Found'}
+                            </span>
+                            {isCleared && (
+                              <span className="badge badge-accent">Cleared from Screen</span>
+                            )}
+                          </div>
+                          <div className="form-helper">
+                            {new Date(item.created_at).toLocaleString()} &bull; Checked{' '}
+                            {item.checked_cases_count} case(s) &bull; Threshold {item.threshold_used}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="review-buttons">
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => {
+                            restoreToMainScreen(item.investigation_id);
+                            setActiveInvestigation(item);
+                            setShowHistoryView(false);
+                          }}
+                        >
+                          Inspect Results
+                        </button>
+
+                        {isCleared && (
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            onClick={() => restoreToMainScreen(item.investigation_id)}
+                          >
+                            Show on Main Screen
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          disabled={isDeleting}
+                          onClick={() =>
+                            setConfirmDeleteId(isConfirming ? null : item.investigation_id)
+                          }
+                        >
+                          {isConfirming ? 'Cancel Delete' : 'Delete Permanently'}
+                        </button>
+                      </div>
+
+                      {isConfirming && (
+                        <div className="review-controls">
+                          <div className="security-notice" style={{ marginBottom: 0 }}>
+                            <strong>Permanent Delete Warning:</strong> This removes this
+                            investigation, its ranked results, and its photograph from Supabase
+                            Storage permanently.
+                          </div>
+                          <div className="review-buttons">
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              style={{ background: '#dc2626', borderColor: '#f87171' }}
+                              disabled={isDeleting}
+                              onClick={() => handlePermanentDelete(item.investigation_id)}
+                            >
+                              {isDeleting ? 'Deleting...' : 'Confirm Permanent Delete'}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="security-notice">
+              <strong>Human Verification Required:</strong> AI similarity scores are ranking signals
+              only—never proof of identity or an identity probability. Every candidate must be
+              verified visually and contextually by an authorized investigator.
+            </div>
+
+            <form onSubmit={handleRunInvestigation} className="modal-form">
+              <div className="form-row">
+                <div className="form-group">
+                  <label htmlFor="matcher-image">Investigation Photograph (One Face) *</label>
+                  <input
+                    key={fileInputKey}
+                    id="matcher-image"
+                    type="file"
+                    accept="image/*"
+                    required
+                    className="form-input"
+                    disabled={busy}
+                    onChange={(e) => {
+                      setFile(e.target.files?.[0] ?? null);
+                      setNotice('');
+                      setIsError(false);
+                    }}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="matcher-threshold">
+                    Minimum Similarity Threshold (0.00 – 1.00)
+                  </label>
+                  <input
+                    id="matcher-threshold"
+                    type="number"
+                    step="0.05"
+                    min="0"
+                    max="1"
+                    value={minSimilarity}
+                    onChange={(e) => setMinSimilarity(e.target.value)}
+                    className="form-input"
+                    disabled={busy}
+                  />
+                  <span className="form-helper">
+                    Default 0.45. Candidates below this score trigger &ldquo;No Match Found&rdquo;.
+                  </span>
+                </div>
+              </div>
+
+              {previewUrl && (
+                <div className="query-preview-row">
+                  <img
+                    src={previewUrl}
+                    alt="Selected investigation preview"
+                    className="query-preview-img"
+                  />
+                  <div>
+                    <div className="case-item-name">{file?.name}</div>
+                    <span className="form-helper">
+                      Ready to extract 512-D embedding and compare against registered cases.
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="modal-actions">
+                <button type="submit" className="btn btn-primary" disabled={busy || !file}>
+                  {busy
+                    ? 'Running AI Comparison Against Registered Cases...'
+                    : 'Run Investigation & Rank Candidates'}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
       </div>
 
-      {/* Active Investigation Results */}
-      {activeInvestigation && (
+      {/* Active Investigation Results (Main View Only) */}
+      {!showHistoryView && activeInvestigation && (
         <div className="investigation-card" style={{ marginTop: '1.5rem' }}>
           <div className="cases-list-header">
             <div>
@@ -353,6 +613,14 @@ export function InvestigationMatcher({
               </div>
               <h2 className="cases-list-title">Investigation Results for Human Review</h2>
             </div>
+
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => clearFromMainScreen(activeInvestigation.investigation_id)}
+            >
+              Clear from Screen
+            </button>
           </div>
 
           {activeInvestigation.investigation_photo_url && (
@@ -525,79 +793,117 @@ export function InvestigationMatcher({
         </div>
       )}
 
-      {/* Recent Investigation History */}
-      <div className="investigation-card" style={{ marginTop: '1.5rem' }}>
-        <div className="cases-list-header">
-          <div>
-            <h2 className="cases-list-title">Recent Investigations ({history.length})</h2>
-            <p className="investigation-subtitle">
-              Click any previous investigation to inspect its results and review status
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={loadHistory}
-            disabled={loadingHistory}
-          >
-            {loadingHistory ? 'Refreshing...' : 'Refresh History'}
-          </button>
-        </div>
-
-        {loadingHistory ? (
-          <p className="investigation-subtitle">Loading investigation history...</p>
-        ) : history.length === 0 ? (
-          <p className="investigation-subtitle">
-            No investigations run yet. Upload an investigation photo above to test matching!
-          </p>
-        ) : (
-          <div className="cases-grid">
-            {history.map((item) => (
+      {/* Recent Investigations (Main View — Can be cleared without deleting!) */}
+      {!showHistoryView && (
+        <div className="investigation-card" style={{ marginTop: '1.5rem' }}>
+          <div className="cases-list-header">
+            <div>
+              <h2 className="cases-list-title">
+                Recent Investigations ({visibleRecent.length})
+              </h2>
+              <p className="investigation-subtitle">
+                Clear items to keep this screen clean—they remain saved in History.
+              </p>
+            </div>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              {visibleRecent.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={clearAllFromMainScreen}
+                >
+                  Clear All from Screen
+                </button>
+              )}
               <button
-                key={item.investigation_id}
                 type="button"
-                className={`history-item-btn ${
-                  activeInvestigation?.investigation_id === item.investigation_id
-                    ? 'active'
-                    : ''
-                }`}
-                onClick={() => setActiveInvestigation(item)}
+                className="btn btn-outline btn-sm"
+                onClick={loadHistory}
+                disabled={loadingHistory}
               >
-                <div className="case-photo-box" style={{ width: '56px', height: '56px' }}>
-                  {item.investigation_photo_url ? (
-                    <img
-                      src={item.investigation_photo_url}
-                      alt="Investigation thumbnail"
-                      className="case-photo-img"
-                    />
-                  ) : (
-                    <span className="form-helper">N/A</span>
-                  )}
-                </div>
-
-                <div className="case-item-info" style={{ textAlign: 'left' }}>
-                  <div className="case-item-badges">
-                    <span className="badge badge-secondary">{item.status}</span>
-                    <span
-                      className={`badge ${
-                        item.match_found ? 'badge-primary' : 'badge-warning'
-                      }`}
-                    >
-                      {item.match_found
-                        ? `${item.candidates.length} Candidate(s)`
-                        : 'No Match Found'}
-                    </span>
-                  </div>
-                  <div className="form-helper">
-                    {new Date(item.created_at).toLocaleString()} &bull; Checked{' '}
-                    {item.checked_cases_count} case(s)
-                  </div>
-                </div>
+                {loadingHistory ? 'Refreshing...' : 'Refresh'}
               </button>
-            ))}
+            </div>
           </div>
-        )}
-      </div>
+
+          {loadingHistory ? (
+            <p className="investigation-subtitle">Loading recent investigations...</p>
+          ) : visibleRecent.length === 0 ? (
+            <p className="investigation-subtitle">
+              Screen is clean. Click <strong>History ({history.length})</strong> above to view past
+              investigations or permanently delete records.
+            </p>
+          ) : (
+            <div className="cases-grid">
+              {visibleRecent.map((item) => (
+                <div
+                  key={item.investigation_id}
+                  className={`history-item-btn ${
+                    activeInvestigation?.investigation_id === item.investigation_id
+                      ? 'active'
+                      : ''
+                  }`}
+                  style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setActiveInvestigation(item)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '1rem',
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'inherit',
+                      flex: 1,
+                      textAlign: 'left',
+                    }}
+                  >
+                    <div className="case-photo-box" style={{ width: '56px', height: '56px' }}>
+                      {item.investigation_photo_url ? (
+                        <img
+                          src={item.investigation_photo_url}
+                          alt="Investigation thumbnail"
+                          className="case-photo-img"
+                        />
+                      ) : (
+                        <span className="form-helper">N/A</span>
+                      )}
+                    </div>
+
+                    <div className="case-item-info">
+                      <div className="case-item-badges">
+                        <span className="badge badge-secondary">{item.status}</span>
+                        <span
+                          className={`badge ${
+                            item.match_found ? 'badge-primary' : 'badge-warning'
+                          }`}
+                        >
+                          {item.match_found
+                            ? `${item.candidates.length} Candidate(s)`
+                            : 'No Match Found'}
+                        </span>
+                      </div>
+                      <div className="form-helper">
+                        {new Date(item.created_at).toLocaleString()} &bull; Checked{' '}
+                        {item.checked_cases_count} case(s)
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => clearFromMainScreen(item.investigation_id)}
+                  >
+                    Clear
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
